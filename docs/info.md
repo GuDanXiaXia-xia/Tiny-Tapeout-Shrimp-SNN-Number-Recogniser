@@ -1,75 +1,38 @@
+<!---
+This file is used to generate your project datasheet.
+-->
 
 ## How it works
 
-This project implements a classic Breakout arcade game using Verilog on the Tiny Tapeout VGA Playground.
+This chip recognises a digit (0 to 9) drawn on a 5x7 grid, using a small spiking neural network. It has one layer of 10 leaky integrate-and-fire (LIF) neurons, one per digit, and 350 fixed weights from -3 to 3.
 
-The game generates a 640x480 VGA display with a paddle, bouncing ball, colored bricks, score, and remaining lives.
+Time runs in steps of two video frames. Every lit pixel sends a spike on every second step, and neighbouring pixels take turns. In each step, every neuron:
 
-The main features include:
+1. leaks: its potential drops by one eighth;
+2. integrates: it adds the weights of the pixels that spiked (the potential never goes below 0);
+3. fires if the potential reaches the threshold of 24, and then subtracts 24.
 
-- VGA video output with 2-bit RGB color channels.
-- Paddle movement controlled by a gamepad.
-- Ball movement and collision detection with walls, bricks, and the paddle.
-- Four rows of ten destructible bricks.
-- Score tracking when bricks are destroyed.
-- Three lives per game.
-- Multiple levels with increasing ball speed.
-- Sound effects for collisions and lost lives.
+After 16 steps the neuron with the most spikes wins, and a tie goes to the higher potential. The answer is shown and a new window starts. If no neuron fired, the answer is "?".
 
-The design uses a VGA synchronization generator to produce horizontal and vertical synchronization signals. Game logic updates once per video frame.
+One shared adder computes all 350 synapses, one per clock, while the screen is not being drawn. The weights were trained offline and are built into the logic.
 
-When all bricks are destroyed, a new level begins with a faster ball. The game ends when all three lives are lost.
+The screen shows the drawing on the left. On the right, each neuron has a row with its potential, the threshold line and its spike count. The answer is at the bottom right.
 
 ## How to test
 
-1. Open the project in the Tiny Tapeout VGA Playground.
-2. Run the simulation.
-3. Click the gamepad icon in the upper-right corner to enable gamepad mode.
-4. Click the game screen to activate keyboard controls.
-5. Use the following controls:
+Connect a VGA screen and a gamepad, and use a 25.175 MHz clock. After reset the grid is empty and the answer is "?".
 
-   - Left Arrow: Move the paddle left.
-   - Right Arrow: Move the paddle right.
-   - Up Arrow: Launch the ball.
+- Start: load the next example digit. Press it ten times to see 0 to 9.
+- Arrows: move the cursor.
+- A: draw or erase a pixel. Hold A and move to draw a line.
+- B: clear the grid.
 
-6. Bounce the ball using the paddle to destroy all the bricks.
-7. Hit the ball near the edges of the paddle to change its bouncing angle.
-8. Clear all bricks to advance to the next level.
+The answer updates about twice per second. Draw digits that fill the full height of the grid for the best results.
 
-The player starts with three lives. Missing the ball costs one life.
+The design also runs in the Tiny Tapeout VGA Playground. Turn on gamepad mode, click the screen, and use the arrow keys, A, B, and T for Start.
 
 ## External hardware
 
-The project supports the following external hardware:
-
-- Tiny VGA PMOD: Displays the game on a VGA monitor.
-- Gamepad PMOD: Provides game controls.
-- VGA monitor: Displays the game graphics.
-- Audio output: Provides simple game sound effects.
-
-For simulation, the Tiny Tapeout VGA Playground can be used without physical external hardware.
-
-### Pin assignments
-
-Dedicated inputs:
-
-- ui[4]: Gamepad latch
-- ui[5]: Gamepad clock
-- ui[6]: Gamepad data
-
-Dedicated outputs:
-
-- uo[0]: Red 1
-- uo[1]: Green 1
-- uo[2]: Blue 1
-- uo[3]: VGA vertical sync
-- uo[4]: Red 0
-- uo[5]: Green 0
-- uo[6]: Blue 0
-- uo[7]: VGA horizontal sync
-
-Bidirectional pins:
-
-- uio[7]: Audio output
-
-All other pins are unused.
+- Tiny VGA Pmod and a VGA monitor
+- Gamepad Pmod and a gamepad
+- Optional: audio Pmod on uio[7], which clicks when neurons fire
