@@ -146,7 +146,7 @@ module tt_um_shrimp_snn (
   reg [9:0] fired;              // which neurons fired in the last step
   reg       half;               // a step starts on every second frame
   reg [3:0] step;               // 0..15
-  reg       run, update;
+  reg       run, update, write;
   reg [3:0] neuron;
   reg [2:0] syn_x, syn_y;       // pixel of the current synapse
   reg signed [7:0] current;     // summed input current
@@ -177,18 +177,28 @@ module tt_um_shrimp_snn (
     endcase
   end
 
-  // Leaky integrate-and-fire
+  // Leaky integrate-and-fire, split over three clocks to keep each path short:
+  //   1. read the memory and leak (ready long before "update")
+  //   2. "update": add the current, compare with the threshold
+  //   3. "write":  store the result and keep the best neuron so far
+  reg [6:0] v_leak, v_new;
+  reg [3:0] s_old, s_new;
+  reg       fire;
   wire first_step = (step == 0);
   wire [6:0] v_old = first_step ? 7'd0 : mem_potential;
-  wire [3:0] s_old = first_step ? 4'd0 : mem_spikes;
-  wire [6:0] v_leak = v_old - {3'b0, v_old[6:3]};
   wire signed [8:0] v_sum = $signed({2'b0, v_leak}) + $signed({current[7], current});
   wire [8:0] v_pos = v_sum[8] ? 9'd0 : v_sum;
-  wire fire = (v_pos >= THRESHOLD);
-  wire [8:0] v_after = fire ? v_pos - THRESHOLD : v_pos;
-  wire [6:0] v_new = (v_after > 127) ? 7'd127 : v_after[6:0];
-  wire [3:0] s_new = (fire && s_old != 15) ? s_old + 1 : s_old;
+  wire over = (v_pos >= THRESHOLD);
+  wire [8:0] v_after = over ? v_pos - THRESHOLD : v_pos;
   wire better = (neuron == 0) || ({s_new, v_new} > best);
+
+  always @(posedge clk) begin
+    v_leak <= v_old - {3'b0, v_old[6:3]};
+    s_old  <= first_step ? 4'd0 : mem_spikes;
+    v_new  <= (v_after > 127) ? 7'd127 : v_after[6:0];
+    s_new  <= (over && s_old != 15) ? s_old + 1 : s_old;
+    fire   <= over;
+  end
 
   always @(posedge clk) begin
     if (~rst_n) begin
@@ -197,6 +207,7 @@ module tt_um_shrimp_snn (
       step      <= 0;
       run       <= 0;
       update    <= 0;
+      write     <= 0;
       neuron    <= 0;
       syn_x     <= 0;
       syn_y     <= 0;
@@ -221,6 +232,8 @@ module tt_um_shrimp_snn (
           update <= 1;
         end
       end
+    end else if (run && ~write) begin
+      write <= 1;
     end else if (run) begin
       // Update one neuron
       potential[neuron] <= v_new;
@@ -229,6 +242,7 @@ module tt_um_shrimp_snn (
       any_fired <= any_fired | fire;
       current   <= 0;
       update    <= 0;
+      write     <= 0;
       if (better) begin
         best   <= {s_new, v_new};
         winner <= neuron;
