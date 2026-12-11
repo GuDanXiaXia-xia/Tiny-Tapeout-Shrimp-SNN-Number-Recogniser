@@ -324,12 +324,13 @@ module tt_um_shrimp_snn (
 
   // Score bars: a ring of 10 values. The CNN writes them, the display turns them.
   reg [3:0] bars[0:9];
+  integer k;  // each always block needs its own loop variable
   wire [3:0] bar_new = score[10] ? 4'd0 : (score[10-1:2+4] != 0) ? 4'd15 : score[2+:4];
   always @(posedge clk) begin
     if (~rst_n) begin
-      for (i = 0; i < 10; i = i + 1) bars[i] <= 0;
+      for (k = 0; k < 10; k = k + 1) bars[k] <= 0;
     end else if (class_done || (line_tick && pix_y[4:0] == 31 && show_row < 10)) begin
-      for (i = 0; i < 9; i = i + 1) bars[i] <= bars[i+1];
+      for (k = 0; k < 9; k = k + 1) bars[k] <= bars[k+1];
       bars[9] <= class_done ? bar_new : bars[0];
     end
   end
