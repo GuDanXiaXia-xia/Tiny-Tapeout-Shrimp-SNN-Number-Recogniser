@@ -6,10 +6,10 @@ This file is used to generate your project datasheet.
 
 This chip recognises a digit (0 to 9) drawn on an 8x8 grid, using a small spiking neural network with two layers of leaky integrate-and-fire (LIF) neurons:
 
-- 20 hidden neurons, each connected to all 64 pixels;
-- 10 output neurons, one per digit, each connected to all 20 hidden neurons.
+- 12 hidden neurons, each connected to all 64 pixels;
+- 10 output neurons, one per digit, each connected to all 12 hidden neurons.
 
-The 1,480 weights are fixed numbers from -3 to 3. They were trained offline and are built into the logic.
+The 888 weights are fixed numbers from -3 to 3. They were trained offline and are built into the logic.
 
 Time runs in steps of two video frames. Every lit pixel sends a spike on every second step, and neighbouring pixels take turns. In each step, first every hidden neuron and then every output neuron:
 
@@ -21,7 +21,7 @@ The hidden neurons have a threshold of 8 and keep a potential from 0 to 7. Their
 
 After 16 steps the output neuron with the most spikes wins, and a tie goes to the higher potential. The answer is shown and a new window starts. If no output neuron fired, the answer is "?".
 
-One shared adder computes all 1,480 synapses, one per clock, while the screen is not being drawn.
+One shared adder computes all 888 synapses, one per clock, while the screen is not being drawn.
 
 Three settings can be changed while it runs:
 
@@ -33,9 +33,9 @@ Three settings can be changed while it runs:
 
 A synapse fault means that a spike is lost at one synapse. A pseudo-random generator makes a new choice for every synapse in every step, so this imitates unreliable synapses rather than permanently broken ones.
 
-The screen shows the drawing on the left and the 20 hidden neurons below it (orange = fired in the last step). On the right, each output neuron has a row with its potential, the threshold line and its spike count. The three settings and the answer are at the bottom right.
+The screen shows the drawing on the left and the 12 hidden neurons below it (orange = fired in the last step). On the right, each output neuron has a row with its potential, the threshold line and its spike count. The three settings and the answer are at the bottom right.
 
-In simulation, the chip recognises 81.7% of the 10,000 MNIST test digits (scaled down to 8x8). The earlier 5x7 version with one layer recognises 61.7% of the same digits scaled to 5x7.
+In simulation, the chip recognises 75.1% of the 10,000 MNIST test digits (scaled down to 8x8). The earlier 5x7 version with one layer recognises 61.7% of the same digits scaled to 5x7.
 
 ## How to test
 
@@ -55,7 +55,7 @@ The design also runs in the Tiny Tapeout VGA Playground. Turn on gamepad mode, c
 
 ### Without a screen or gamepad
 
-1. Set ui[2] (Fast Mode) to 1. An answer then takes about 25,000 clocks, or 1 ms. The neuron bars on the screen are not valid in this mode.
+1. Set ui[2] (Fast Mode) to 1. An answer then takes about 15,000 clocks, or 0.6 ms. The neuron bars on the screen are not valid in this mode.
 2. Shift in 70 bits on ui[1], one for each rising edge of ui[0]. Keep each clock level for at least 3 chip clocks. The order is threshold (2 bits), leak (2), faults (2), all most significant bit first, and then the 64 pixels row by row from the top left. Always send all 70 bits.
 3. Wait until uio[4] has flipped twice. The first answer may belong to a partly loaded drawing.
 4. Read the answer on uio[3:0]. The value 10 means that no output neuron fired.
