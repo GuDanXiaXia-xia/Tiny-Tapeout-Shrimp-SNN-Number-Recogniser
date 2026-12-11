@@ -1,10 +1,9 @@
-
 # Tiny Tapeout project information
 project:
-  title:        "Spiking Digit Recogniser"      # Project title
+  title:        "CNN Digit Recogniser"      # Project title
   author:       "Zhehai Chen"      # Your name
   discord:      "gudanxiaxia"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Draw a digit with a gamepad and ten spiking (LIF) neurons recognise it, live on a VGA screen."      # One line description of what your project does
+  description:  "Draw a digit on a 12x12 grid with a gamepad; a small convolutional neural network recognises it 60 times per second and shows its scores on VGA."      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     25175000       # Clock frequency in Hz (or 0 if not applicable)
 
@@ -13,19 +12,19 @@ project:
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
   top_module:  "tt_um_shrimp_snn"
-  
+
   # List your project's source files here. Source files must be in ./src and you must list each source file separately, one per line:
   source_files:
     - "project.v"
-    - "gamepad_pmod.v"
     - "hvsync_generator.v"
+    - "gamepad_pmod.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 pinout:
   # Inputs
-  ui[0]: ""
-  ui[1]: ""
-  ui[2]: ""
+  ui[0]: "Serial Clock"
+  ui[1]: "Serial Data"
+  ui[2]: "Fast Mode"
   ui[3]: ""
   ui[4]: "Gamepad Latch"
   ui[5]: "Gamepad Clock"
@@ -43,14 +42,14 @@ pinout:
   uo[7]: "HSync"
 
   # Bidirectional pins
-  uio[0]: ""
-  uio[1]: ""
-  uio[2]: ""
-  uio[3]: ""
-  uio[4]: ""
+  uio[0]: "Answer 0"
+  uio[1]: "Answer 1"
+  uio[2]: "Answer 2"
+  uio[3]: "Answer 3"
+  uio[4]: "Answer Flip"
   uio[5]: ""
   uio[6]: ""
-  uio[7]: "Audio Output"
+  uio[7]: ""
 
 # Do not change!
 yaml_version: 6

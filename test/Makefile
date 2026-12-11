@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v gamepad_pmod.v hvsync_generator.v
+PROJECT_SOURCES = project.v hvsync_generator.v gamepad_pmod.v
 
 ifneq ($(GATES),yes)
 
