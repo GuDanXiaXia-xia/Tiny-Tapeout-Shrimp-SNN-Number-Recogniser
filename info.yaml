@@ -1,10 +1,10 @@
 
 # Tiny Tapeout project information
 project:
-  title:        "Spiking Digit Recogniser"      # Project title
+  title:        "Spiking Digit Recogniser v3"    # Project title
   author:       "Zhehai Chen"      # Your name
   discord:      "gudanxiaxia"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Draw a digit with a gamepad and ten spiking (LIF) neurons recognise it, live on a VGA screen, with adjustable threshold, leak and synapse faults."      # One line description of what your project does
+  description:  "Draw a digit on an 8x8 grid with a gamepad; a two-layer spiking network (20 hidden + 10 output LIF neurons) recognises it live on VGA, with adjustable threshold, leak and synapse faults."      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     25175000       # Clock frequency in Hz (or 0 if not applicable)
 

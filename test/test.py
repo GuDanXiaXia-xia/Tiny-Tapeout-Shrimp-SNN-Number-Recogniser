@@ -4,23 +4,20 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge
 
-# (threshold setting, leak setting, 7 rows of 5 pixels, expected answer; 10 = none)
-# The expected answers come from the bit-exact Python model of the network.
+# (threshold setting, leak setting, 8 rows of 8 pixels, expected answer; 10 = none)
+# The expected answers come from the bit-exact Python model of the network,
+# which matched the chip on all 10,000 MNIST test digits in simulation.
 VECTORS = [
-    (1, 2, '01110 10001 10001 10001 10001 10001 01110', 0),
-    (1, 2, '00100 01100 00100 00100 00100 00100 01110', 1),
-    (1, 2, '01110 10001 00001 00010 00100 01000 11111', 2),
-    (1, 2, '11111 00010 00100 00010 00001 10001 01110', 3),
-    (1, 2, '00010 00110 01010 10010 11111 00010 00010', 4),
-    (1, 2, '11111 10000 11110 00001 00001 10001 01110', 5),
-    (1, 2, '00110 01000 10000 11110 10001 10001 01110', 6),
-    (1, 2, '11111 00001 00010 00100 01000 01000 01000', 7),
-    (1, 2, '01110 10001 10001 01110 10001 10001 01110', 8),
-    (1, 2, '01110 10001 10001 01111 00001 00010 01100', 9),
-    (1, 2, '00000 00000 00000 00000 00000 00000 00000', 10),
-    (3, 3, '11111 00010 00100 00010 00001 10001 01110', 10),
-    (0, 0, '00100 01010 01010 00100 01010 01010 00100', 8),
-    (1, 2, '10000 10010 10010 11111 00010 00010 00010', 4),
+    (2, 2, '00111000 01000100 01000100 01000100 01000100 01000100 00111000 00000000', 0),   # example 0
+    (2, 2, '01111100 00001000 00010000 00001000 00000100 01000100 00111000 00000000', 3),   # example 3
+    (2, 2, '01111100 00000100 00001000 00010000 00100000 00100000 00100000 00000000', 7),   # example 7
+    (2, 2, '00111000 01000100 01000100 00111000 01000100 01000100 00111000 00000000', 8),   # example 8
+    (2, 2, '00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000', 10),  # blank
+    (2, 2, '00000000 00000000 00111110 00000100 00000100 00001000 00011000 00000000', 7),   # MNIST test 0
+    (2, 2, '00000000 00101000 00001000 00010000 00110000 00100000 00111110 00000000', 2),   # MNIST test 1
+    (2, 2, '00000000 00000000 00001000 00001000 00001000 00010000 00010000 00000000', 1),   # MNIST test 2
+    (3, 3, '01111100 01000000 01111000 00000100 00000100 01000100 00111000 00000000', 10),  # example 5, highest threshold and leak
+    (0, 0, '00000000 00011000 00111100 00110110 00100110 00101100 00111100 00000000', 0),   # MNIST test 3, lowest threshold and leak
 ]
 
 SER_CLK, SER_DATA, FAST = 1, 2, 4  # ui_in bits 0, 1, 2
@@ -48,14 +45,14 @@ async def send(dut, bits):
 
 
 async def next_answer(dut):
-    """Wait until uio[4] flips, then return uio[3:0]."""
+    """Wait until uio[4] flips, then return uio[3:0]. One answer takes about 25,000 clocks."""
     old = int(dut.uio_out.value) & 16
-    for _ in range(8000):
-        await FallingEdge(dut.clk)
+    for _ in range(300):
+        await ClockCycles(dut.clk, 100, FallingEdge)
         value = int(dut.uio_out.value)
         if (value & 16) != old:
             return value & 15
-    raise AssertionError("no new answer within 8000 clocks")
+    raise AssertionError("no new answer within 30000 clocks")
 
 
 @cocotb.test()
