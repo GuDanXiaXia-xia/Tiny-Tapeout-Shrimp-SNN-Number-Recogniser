@@ -1,55 +1,61 @@
+<!---
+This file is used to generate your project datasheet.
+-->
+
 ## How it works
 
-Draw a digit on a 12x12 grid with a gamepad. A small convolutional neural network (CNN) on the chip says which digit it is, 60 times per second, and shows the score of every digit on a VGA screen.
+This chip recognises a digit (0 to 9) drawn on a 5x7 grid, using a small spiking neural network. It has one layer of 10 leaky integrate-and-fire (LIF) neurons, one per digit, and 350 fixed weights from -3 to 3.
 
-The network has two layers:
+Time runs in steps of two video frames. Every lit pixel sends a spike on every second step, and neighbouring pixels take turns. In each step, every neuron:
 
-1. **Filters.** 20 filters of 4x4 weights (each from -3 to 3) slide over the drawing, at 9x9 positions. A filter "fires" at a position when the sum of its weights on inked pixels reaches the threshold of that filter.
-2. **Scores.** The 9x9 positions are split into 3x3 regions. Every time a filter fires, one trained weight (-1, 0 or 1), chosen by filter, region and digit, is added to the score of that digit. The digit with the highest score wins.
+1. leaks: it loses a fraction of its potential (one eighth by default);
+2. integrates: it adds the weights of the pixels that spiked (the potential never goes below 0);
+3. fires if the potential reaches the threshold (24 by default), and then subtracts the threshold.
 
-There are 320 filter weights and 1800 score weights, all stored as logic.
+After 16 steps the neuron with the most spikes wins, and a tie goes to the higher potential. The answer is shown and a new window starts. If no neuron fired, the answer is "?".
 
-**No multiplier, no image memory addressing.** The drawing is kept in a ring of 12 rows of 12 bits. Every clock the ring moves one row, and after 12 rows it also moves one column. So a fixed 4x4 window sees every position once in 144 clocks. Pixels are 0 or 1, so a filter sum is just a count of inked pixels under each weight bit. One pass per filter and digit takes 144 clocks, and all 200 passes (34,560 clocks) fit between two frames.
+One shared adder computes all 350 synapses, one per clock, while the screen is not being drawn. The weights were trained offline and are built into the logic.
 
-### Accuracy
+Three settings can be changed while it runs:
 
-The weights were trained on the MNIST handwritten digits, scaled to 12x12, plus simple "gamepad style" digits made of straight lines.
+| Setting | Values | After reset |
+|---|---|---|
+| T, threshold | 12, 24, 36, 48 | 24 |
+| L, leak per step | 1/32, 1/16, 1/8, 1/4 | 1/8 |
+| F, synapse faults | none, 1/8, 1/4, 1/2 | none |
 
-| Test | Right |
-|---|---|
-| MNIST test set (10,000 digits, scaled to 12x12) | 94.8% |
-| Same digits, tilted by up to 15 degrees | 87.8% |
-| Line drawings in styles the network never saw (from a separate training run) | about 88% |
-| The 10 example digits (Start button) | 10 of 10 |
+A synapse fault means that a spike is lost at one synapse. A pseudo-random generator makes a new choice for every synapse in every step, so this imitates unreliable synapses rather than permanently broken ones.
 
-For comparison: guessing gives 10%, and a large floating-point CNN on the same 12x12 images gives about 98.8%.
-
-### Broken weights
-
-Press Select to set some of the score weights to 0, as if those memory cells were broken: none, 1/8, 1/4 or 1/2. The same weights break every time. On the MNIST test set the chip is then right for 94.8%, 93.2%, 91.8% and 81.6% of the digits.
+The screen shows the drawing on the left. On the right, each neuron has a row with its potential, the threshold line and its spike count. The three settings and the answer are at the bottom right.
 
 ## How to test
 
-**With a gamepad (Tiny Tapeout gamepad Pmod) and a VGA screen:**
+Connect a VGA screen and a gamepad, and use a 25.175 MHz clock. After reset the grid is empty and the answer is "?".
 
-| Button | Action |
-|---|---|
-| Arrows | Move the yellow cursor (hold to keep moving) |
-| A | Draw or erase at the cursor. Hold A and move to draw a line |
-| B | Clear the drawing |
-| Start | Load the next example digit (0 to 9) |
-| L / R | Show where one of the 20 filters fires (orange dots). Go past 19 or 0 to hide them |
-| Select | Broken weights: none, 1/8, 1/4, 1/2 (red box under the grid) |
+- Start: load the next example digit. Press it ten times to see 0 to 9.
+- Arrows: move the cursor.
+- A: draw or erase a pixel. Hold A and move to draw a line.
+- B: clear the grid.
+- L and R: lower and raise the threshold.
+- Y and X: weaken and strengthen the leak.
+- Select: change the fault rate.
 
-The right side shows the score of each digit (green = the answer) and the answer in large figures. A score below 0 shows no bar.
+The answer updates about twice per second. Draw digits that fill the full height of the grid for the best results.
 
-**Without a screen:** after reset, send the 144 pixels on `ui[1]`, row by row, top left first, one pixel per rising edge of `ui[0]`. Keep the edges at least 320 clocks apart. `uio[3:0]` is the answer (10 = empty drawing), and `uio[4]` flips at every new answer. Wait for two flips after the last pixel. The next 144 pixels draw over the old ones.
+The design also runs in the Tiny Tapeout VGA Playground. Turn on gamepad mode, click the screen, and use the arrow keys, A, B, L, R, X, Y, T for Start and S for Select.
 
-Set `ui[2]` = 1 to run the network again as soon as it finishes (about 35,000 clocks), instead of once per frame. The screen is not valid in this mode.
+### Without a screen or gamepad
 
-Use a 25.175 MHz clock for the screen.
+1. Set ui[2] (Fast Mode) to 1. An answer then takes about 6000 clocks, or 0.24 ms. The neuron bars on the screen are not valid in this mode.
+2. Shift in 41 bits on ui[1], one for each rising edge of ui[0]. Keep each clock level for at least 3 chip clocks. The order is threshold (2 bits), leak (2), faults (2), all most significant bit first, and then the 35 pixels row by row from the top left. Always send all 41 bits.
+3. Wait until uio[4] has flipped twice. The first answer may belong to a partly loaded drawing.
+4. Read the answer on uio[3:0]. The value 10 means that no neuron fired.
+
+The test in `test/test.py` uses exactly this method.
 
 ## External hardware
 
-- Tiny VGA Pmod and a VGA screen
-- Tiny Tapeout gamepad Pmod (or a microcontroller that sends the pixels on `ui[0]` and `ui[1]`)
+- Tiny VGA Pmod and a VGA monitor
+- Gamepad Pmod and a gamepad
+- Or only a microcontroller on the serial pins
+- Optional: audio Pmod on uio[7], which clicks when neurons fire
